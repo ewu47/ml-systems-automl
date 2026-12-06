@@ -3,7 +3,10 @@
 Responsibility: turn one pcap into one ``FeatureSet`` per representation.
 Keep all feature math in ``netml.pparser`` (``burst.py`` for BURST).
 """
-from netml.automl.types import FeatureSet  # noqa: F401  (contract)
+import numpy as np
+
+from netml.automl.types import FeatureSet
+from netml.pparser.parser import PCAP
 
 # feat_type strings accepted by PCAP.flow2features(), plus the new BURST type
 REPRESENTATIONS = (
@@ -31,7 +34,7 @@ def extract_features(pcap_file, representations=DEFAULT_REPRESENTATIONS, *,
         passed to PCAP.label_flows(); if None, every flow gets ``label``.
 
     label: int (default is 0)
-        label for every flow when label_file is None.
+        label for every flow when label_file is None: 0 = normal, 1 = anomaly.
 
     q_interval: float (default is 0.9)
         passed to PCAP.pcap2flows().
@@ -46,9 +49,39 @@ def extract_features(pcap_file, representations=DEFAULT_REPRESENTATIONS, *,
     Returns
     -------
         dict {representation: FeatureSet}, in the order of ``representations``.
-        FeatureSet.y is the flow labels; FeatureSet.dim is the width used.
+        FeatureSet.y is the flow labels; FeatureSet.dim is the width used,
+        i.e. the value to pass back in ``dims``. With header=True, X also has
+        header columns, so X.shape[1] > dim.
     """
-    # TODO(C1): PCAP(...).pcap2flows(q_interval) once, then per representation:
-    #   flow2features(rep, fft=fft, header=header, dim=dims.get(rep)), then
-    #   label_flows(label_file, label) and build FeatureSet(rep, features, labels, dim, fids).
-    raise NotImplementedError('C1: extract_features()')
+    if isinstance(representations, str):
+        representations = (representations,)
+    representations = tuple(representations)
+    if not representations:
+        raise ValueError('representations must name at least one representation')
+    unknown = [rep for rep in representations if rep not in REPRESENTATIONS]
+    if unknown:
+        raise ValueError(f'unknown representation(s): {unknown}; '
+                         f'choose from {list(REPRESENTATIONS)}')
+    if label_file is None and label not in (0, 1):
+        raise ValueError(f'label ({label!r}) must be 0 (normal) or 1 (anomaly)')
+    dims = dims or {}
+
+    # Parse once; every representation reuses these flows.
+    pcap = PCAP(str(pcap_file), flow_ptks_thres=flow_ptks_thres, verbose=verbose)
+    pcap.pcap2flows(q_interval=q_interval)
+
+    # Label before extracting features: with a label_file, label_flows() drops
+    # flows missing from the CSV, so features must be built from the kept flows.
+    pcap.label_flows(label_file=label_file, label=label)
+
+    feature_sets = {}
+    for rep in representations:
+        pcap.flow2features(rep, fft=fft, header=header, dim=dims.get(rep))
+        feature_sets[rep] = FeatureSet(
+            name=rep,
+            X=np.asarray(pcap.features, dtype=float),
+            y=np.asarray(pcap.labels, dtype=int),
+            dim=pcap.dim,
+            fids=list(pcap.fids),
+        )
+    return feature_sets

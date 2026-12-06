@@ -82,8 +82,11 @@ SearchSpace = typing.Dict[str, Param]
 class FeatureSet:
     """One representation of one capture (C1 -> C4).
 
-    X: array of shape (n_flows, dim)
+    X: array of shape (n_flows, n_columns); n_columns == dim unless header
+        features were added (then n_columns > dim)
     y: array of shape (n_flows,), 0 = normal, 1 = anomaly; None if unlabelled
+    dim: per-flow feature width before header columns; pass it back to
+        extract_features(dims=...) to give another capture the same width
     """
 
     name: str

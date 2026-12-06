@@ -34,8 +34,8 @@ C3 gets its `ModelConfig` objects from C2 `get_models()`.
 |---|---|---|---|
 | `types.py` | `Categorical`, `Float`, `Int`, `FeatureSet`, `ModelConfig`, `SearchConfig`, `Trial`, `OptimizationResult`, `AutoMLResults` | Shared | Done, tested |
 | `models.py` | `register_model()`, `get_models()`, `is_available()`, `DEFAULT_MODELS` | C2 | Done, tested. Search spaces are starting values for C2 to tune. |
-| `representations.py` | `extract_features()` | C1 | Stub |
-| `../pparser/burst.py` | `get_BURST()` | C1 | Stub. Not yet registered in `parser.py`. C1 decides how. |
+| `representations.py` | `extract_features()` | C1 | Done, tested |
+| `../pparser/burst.py` | `get_BURST()` | C1 | Done, tested. Registered in `parser.py` as `flow2features('BURST')`: 4 values per burst (packets, bytes, duration, gap before). |
 | `optimize.py` | `sample_params()`, `grid_params()`, `optimize_model()` | C3 | Stub |
 | `pipeline.py` | `split_data()`, `evaluate()`, `run_automl()` | C4 | Stub |
 | `report.py` | `ranking_table()`, `export()` | C4 | Stub |
@@ -65,7 +65,7 @@ The tests are in `tests/automl_tests/`:
 | File | Covers |
 |---|---|
 | `test_models.py` | `types.py`, `models.py` (runs now) |
-| `test_representations.py` | C1 |
+| `test_representations.py` | C1 (`extract_features()` and BURST) |
 | `test_optimize.py` | C3 |
 | `test_pipeline.py` | C4 (`pipeline.py` and `report.py`) |
 

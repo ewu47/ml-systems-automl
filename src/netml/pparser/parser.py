@@ -22,6 +22,7 @@ from scapy.all import *
 
 from scapy.layers.inet import IP, TCP, UDP
 
+from netml.pparser.burst import BURST_FIELDS, get_BURST
 from netml.utils.tool import data_info, timing
 
 
@@ -147,50 +148,30 @@ def _pcap2flows(pcap_file, flow_pkts_thres=2, *, tcp_timeout=600, udp_timeout=60
             # discard flows that have less than "max(2, flow_pkts_thres)" packets
             continue
 
-        # Is it necessary to sort packets by arrival_times?
-        pkts = sorted(pkts, key=_get_frame_time, reverse=False)
+        pkts = sorted(pkts, key=_get_frame_time)
 
+        # split the flow wherever the idle time between consecutive packets exceeds the timeout
         subflows = []
-        # split flows by TIMEOUT
-        for j, pkt in enumerate(pkts):
-            pkt_time = _get_frame_time(pkt)
-            if j == 0:
-                subflow_tmp = [pkt]
-                split_flow = False  # if a flow is not split with interval, label it as False, otherwise, True
+        subflow_tmp = [pkts[0]]
+        split_flow = False
+        for pkt in pkts[1:]:
+            if (6 in fid) or (TCP in pkt):      # TCP is protocol 6
+                timeout = tcp_timeout
+            elif (17 in fid) or (UDP in pkt):   # UDP is protocol 17
+                timeout = udp_timeout
+            else:                               # unreachable: flows only hold TCP and UDP packets
                 continue
-            # print(fid, pkt)
-            if (6 in fid) or (TCP in pkt):
-                # handle TCP packets, TCP is 6
-                # a timeout (the idle time) is the duration between the previous pkt and the current one.
-                if pkt_time - _get_frame_time(subflow_tmp[-1]) > tcp_timeout:
-                    # Note: here subflow_tmp will only have 1 packet
-                    subflows.append((fid, subflow_tmp))
-                    subflow_tmp = [pkt]  # create a new subflow and store the current packet as the first packet of it.
-                    split_flow = True
-                else:
-                    subflow_tmp.append(pkt)
-            elif (17 in fid) or UDP in pkt:
-                # handle UDP packets, UDP is 17
-                if pkt_time - _get_frame_time(subflow_tmp[-1]) > udp_timeout:
-                    # print(fid, len(subflow_tmp))
-                    # Note: here subflow_tmp will only have 1 packet
-                    # E.g., without timeout splitting, the flow has two packets, pkt1 (time=2020-08-06 11:01:20.029699)
-                    # and pkt2 (time=2020-08-07 01:01:20.376141), so after timeout splitting, subflow_tmp = [pkt1]
-                    # (only one packet)
-                    subflows.append((fid, subflow_tmp))
-                    subflow_tmp = [pkt]
-                    split_flow = True
-                else:
-                    subflow_tmp.append(pkt)
-            else:  # it's not possible, because flows only include TCP and UDP flows
-                pass
 
-        # if the current flow is not split by TIMEOUT, then add it into subflows
+            if _get_frame_time(pkt) - _get_frame_time(subflow_tmp[-1]) > timeout:
+                subflows.append((fid, subflow_tmp))
+                subflow_tmp = [pkt]
+                split_flow = True
+            else:
+                subflow_tmp.append(pkt)
+
+        # an unsplit flow is kept whole; for a split flow the last subflow is discarded
         if not split_flow:
             subflows.append((fid, subflow_tmp))
-        else:
-            # discard the last subflow_tmp
-            pass
 
         new_flows.extend(subflows)
 
@@ -237,50 +218,33 @@ def _flows2subflows(flows, interval=10, *, flow_pkts_thres=2, verbose=0):
         if (verbose > 3) and (i % 1000) == 0:
             print(f'{i}th_flow: len(pkts): {len(pkts)}')
 
-        # Is it necessary to sort packets by arrival_times ?
-        pkts = sorted(pkts, key=_get_frame_time, reverse=False)
+        if not pkts:
+            continue
+        pkts = sorted(pkts, key=_get_frame_time)
 
+        # Each entry is (time, pkt). The first entry of a subflow stores the subflow's
+        # window start instead of the packet time, aligned to a multiple of interval.
         subflows = []
-        # split flows by interval
-        for j, pkt in enumerate(pkts):
+        subflow_tmp_start_time = _get_frame_time(pkts[0])
+        subflow_tmp = [(subflow_tmp_start_time, pkts[0])]
+        split_flow = False
+        for pkt in pkts[1:]:
+            if not ((6 in fid) or (TCP in pkt) or (17 in fid) or (UDP in pkt)):
+                continue  # unreachable: flows only hold TCP (6) and UDP (17) packets
+
             pkt_time = _get_frame_time(pkt)
-            if j == 0:
-                subflow_tmp_start_time = pkt_time
+            if pkt_time - subflow_tmp[-1][0] > interval:
+                subflows.append((fid, subflow_tmp))
+                n_windows = int((pkt_time - subflow_tmp_start_time) // interval)
+                subflow_tmp_start_time += n_windows * interval
                 subflow_tmp = [(subflow_tmp_start_time, pkt)]
-                split_flow = False  # if a flow is not split with interval, label it as False, otherwise, True
-                continue
+                split_flow = True
+            else:
+                subflow_tmp.append((pkt_time, pkt))
 
-            if (6 in fid) or (TCP in pkt):
-                # handle TCP packets, TCP is 6
-                # a timeout (the idle time) is the duration between the previous pkt and the current one.
-                if pkt_time - subflow_tmp[-1][0] > interval:
-                    subflows.append((fid, subflow_tmp))
-                    subflow_tmp_start_time += int((pkt_time - subflow_tmp_start_time) // interval) * interval
-                    # create a new subflow and store "subflow_tmp_start_time" as the time. Here, it will has a tiny
-                    # difference of packet time between "subflow_tmp_start_time" and the current packet time.
-                    subflow_tmp = [(subflow_tmp_start_time, pkt)]
-                    split_flow = True
-                else:
-                    subflow_tmp.append((pkt_time, pkt))
-
-            elif (17 in fid) or UDP in pkt:
-                # handle UDP packets, UDP is 17
-                if pkt_time - subflow_tmp[-1][0] > interval:
-                    subflows.append((fid, subflow_tmp))
-                    subflow_tmp_start_time += int((pkt_time - subflow_tmp_start_time) // interval) * interval
-                    subflow_tmp = [(subflow_tmp_start_time, pkt)]
-                    split_flow = True
-                else:
-                    subflow_tmp.append((pkt_time, pkt))
-            else:  # it's not possible, because flows only include TCP and UDP flows
-                pass
-
-        # if the current flow is not split by interval, then add it into subflows
+        # an unsplit flow is kept whole; for a split flow the last subflow is discarded
         if not split_flow:
-            subflows.append([fid, subflow_tmp])
-        else:
-            # discard the last subflow_tmp
-            pass
+            subflows.append((fid, subflow_tmp))
 
         new_flows.extend(subflows)
 
@@ -509,9 +473,9 @@ def _get_SAMP(flows, sampling_feature='SAMP_NUM', sampling_rate=0.1, verbose=0):
         pkt_times = [_get_frame_time(pkt) for pkt in pkts]
         pkt_sizes = [len(pkt) for pkt in pkts]
         samp_sub = -1
+        current = pkt_times[0] if pkt_times else 0.0  # start of the current sampling window
         for i in range(len(pkts)):
             if i == 0:
-                current = pkt_times[0]
                 if sampling_feature == 'SAMP_NUM':
                     samp_sub = 1
                 elif sampling_feature == 'SAMP_SIZE':
@@ -792,7 +756,9 @@ class PCAP:
             from several captures (e.g. train on one pcap, test on another), pass
             the same ``dim`` to each, typically the ``dim`` of the first or
             training capture (available afterwards as ``pcap.dim``). STATS
-            features are always 12 wide; any other ``dim`` is an error.
+            features are always 12 wide; any other ``dim`` is an error. BURST
+            defaults to 4 values per burst times the ``q_interval`` quantile of
+            bursts per flow (see ``netml.pparser.burst``).
 
         Returns
         -------
@@ -827,6 +793,12 @@ class PCAP:
             flow_durations = [_get_flow_duration(pkts) for fid, pkts in self.flows]
             sampling_rate = _get_split_interval(flow_durations, q_interval=0.3)
             self.features, self.fids = _get_SAMP_SIZE(self.flows, sampling_rate)
+        elif feat_type in ['BURST', 'FFT-BURST']:
+            self.features, self.fids = get_BURST(self.flows, _get_frame_time)
+            # q_interval quantile of bursts per flow, BURST_FIELDS values per burst
+            n_bursts = [len(v) // len(BURST_FIELDS) for v in self.features]
+            q_bursts = max(1, int(np.floor(np.quantile(n_bursts, self.q_interval))))
+            self.dim = len(BURST_FIELDS) * q_bursts
         else:
             msg = f'feat_type ({feat_type}) is not correct! '
             raise ValueError(msg)
