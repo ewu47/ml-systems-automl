@@ -36,7 +36,7 @@ C3 gets its `ModelConfig` objects from C2 `get_models()`.
 | `models.py` | `register_model()`, `get_models()`, `is_available()`, `DEFAULT_MODELS` | C2 | Done, tested. Search spaces are starting values for C2 to tune. |
 | `representations.py` | `extract_features()` | C1 | Done, tested |
 | `../pparser/burst.py` | `get_BURST()` | C1 | Done, tested. Registered in `parser.py` as `flow2features('BURST')`: 4 values per burst (packets, bytes, duration, gap before). |
-| `optimize.py` | `sample_params()`, `grid_params()`, `optimize_model()` | C3 | Stub |
+| `optimize.py` | `sample_params()`, `grid_params()`, `optimize_model()` | C3 | Done, tested. Grid gives every categorical all its choices first, then spreads the rest of the budget over numeric parameters. Random draws each parameter independently (log-uniform if `log`). `best_model` is the best trial's fitted model, not a refit. `timeout_s` is checked before each trial. `CLIP_RULES` caps PCA/GMM `n_components`. |
 | `pipeline.py` | `split_data()`, `evaluate()`, `run_automl()` | C4 | Done, tested against a stand-in for `optimize_model()`. `split_data()` raises `ValueError` if val or test lacks a class, or if train has no normal rows. A pair with no fitted model, or whose test evaluation fails, gets `test_score=nan`, and the run continues. |
 | `report.py` | `ranking_table()`, `export()` | C4 | Done, tested. With the default `sort_by`, rank 1 is `AutoMLResults.best`; rows with a nan score sort last. `export()` writes csv, json or md (no `tabulate` needed). |
 | `cli.py` | `netml automl` subcommand | Later | Not started. `cli.py` is unchanged. |
@@ -51,6 +51,7 @@ The tests enforce these. To change one, agree with the affected owner, then upda
 - Labels: 0 = normal, 1 = anomaly.
 - `split_data()` drops anomalies from train. Val and test are stratified, so both contain both classes.
 - `optimize_model()` fits on `X_train` and scores `X_val` with `SearchConfig.metric` (default AUC; higher is better).
+- `optimize_model()` returns the best trial's fitted model as `best_model` (fit on `X_train`; not refit).
 - `optimize_model()` records a trial that raises as `score=nan` with its error text. The search continues.
 - If every trial fails, `optimize_model()` returns `best_params={}`, `best_score=nan` and `best_model=None`. It does not raise.
 - `optimize_model()` raises `ValueError` if `y_val` contains only one class.
