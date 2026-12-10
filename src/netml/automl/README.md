@@ -37,8 +37,8 @@ C3 gets its `ModelConfig` objects from C2 `get_models()`.
 | `representations.py` | `extract_features()` | C1 | Done, tested |
 | `../pparser/burst.py` | `get_BURST()` | C1 | Done, tested. Registered in `parser.py` as `flow2features('BURST')`: 4 values per burst (packets, bytes, duration, gap before). |
 | `optimize.py` | `sample_params()`, `grid_params()`, `optimize_model()` | C3 | Stub |
-| `pipeline.py` | `split_data()`, `evaluate()`, `run_automl()` | C4 | Stub |
-| `report.py` | `ranking_table()`, `export()` | C4 | Stub |
+| `pipeline.py` | `split_data()`, `evaluate()`, `run_automl()` | C4 | Done, tested against a stand-in for `optimize_model()`. `split_data()` raises `ValueError` if val or test lacks a class, or if train has no normal rows. A pair with no fitted model, or whose test evaluation fails, gets `test_score=nan`, and the run continues. |
+| `report.py` | `ranking_table()`, `export()` | C4 | Done, tested. With the default `sort_by`, rank 1 is `AutoMLResults.best`; rows with a nan score sort last. `export()` writes csv, json or md (no `tabulate` needed). |
 | `cli.py` | `netml automl` subcommand | Later | Not started. `cli.py` is unchanged. |
 
 Each stub raises `NotImplementedError('<owner>: <function>()')`. Its docstring gives the parameters, the return value and the edge cases.
