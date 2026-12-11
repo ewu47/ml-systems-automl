@@ -12,3 +12,6 @@ dist/
 .tox/
 
 .venv/
+
+# automl demo output
+examples/out/automl/

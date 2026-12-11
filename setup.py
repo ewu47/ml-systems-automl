@@ -35,6 +35,9 @@ _TESTS_REQUIRE = [
 EXTRAS_REQUIRE = {
     'cli': _CLI_REQUIRES,
 
+    # the AE detector (netml.ndm.ae); automl skips AE without it
+    'torch': ['torch >= 2.0'],
+
     'dev': _CLI_REQUIRES + _TESTS_REQUIRE + [
         'bumpversion==0.6.0',
         'twine==5.1.1',

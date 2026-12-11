@@ -2,7 +2,7 @@
 
 `netml` is a network anomaly detection tool & library written in Python.
 
-The library contains two primary submodules:
+The library contains three primary submodules:
 
 * `pparser`: pcap parser\
 Parse pcaps to produce flow features using [Scapy](https://scapy.net/).\
@@ -10,6 +10,9 @@ Parse pcaps to produce flow features using [Scapy](https://scapy.net/).\
 
 * `ndm`: novelty detection modeling\
 Detect novelties / anomalies, via different models, such as OCSVM.
+
+* `automl`: automated model search\
+Search feature representations × detectors × hyperparameters on a pcap and rank every combination. See [`src/netml/automl/README.md`](src/netml/automl/README.md).
 
 The tool's command-line interface is documented by its built-in help flags such as `-h` and `--help`:
 
@@ -51,6 +54,14 @@ Or, to ensure the above is evaluated for every session, _e.g._:
     register-python-argcomplete --shell=bash netml > ~/.bash_completion
 
 For more information, refer to `argcmdr`: [Shell completion](https://github.com/dssg/argcmdr/tree/0.6.0#shell-completion).
+
+### Autoencoder (AE) model
+
+The `AE` detector needs PyTorch, available as the `torch` extra:
+
+    pip install .[torch]
+
+Without it, every other model still works; `netml.automl` leaves AE out of its search.
 
 
 ## Use
@@ -289,6 +300,8 @@ For more examples, see the `examples/` directory in the source repository.
 
 - `examples/`\
 example code and datasets
+- `src/netml/automl/`\
+automated search over representations, models and hyperparameters
 - `src/netml/ndm/`\
 detection models (such as OCSVM)
 - `src/netml/pparser/`\
