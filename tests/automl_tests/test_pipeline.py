@@ -16,7 +16,7 @@ from netml.automl.types import (
     AutoMLResults, FeatureSet, OptimizationResult, SearchConfig, Trial,
 )
 
-from tests.automl_tests import make_data, pending
+from tests.automl_tests import make_data
 
 
 def feature_sets():
@@ -28,7 +28,6 @@ def feature_sets():
 
 class TestSplit(unittest.TestCase):
 
-    @pending
     def test_split_shapes_and_normal_only_train(self):
         fs = feature_sets()['A']
         X_tr, y_tr, X_va, y_va, X_te, y_te = split_data(fs.X, fs.y, val_size=0.2, test_size=0.2)
@@ -43,7 +42,6 @@ class TestSplit(unittest.TestCase):
 
 class TestEvaluate(unittest.TestCase):
 
-    @pending
     def test_auc_on_easy_data(self):
         X_train, X_eval, y_eval = make_data()
         model = get_models(['IF'])[0].build()
@@ -53,7 +51,6 @@ class TestEvaluate(unittest.TestCase):
 
 class TestRunAutoML(unittest.TestCase):
 
-    @pending
     def test_end_to_end_on_features(self):
         results = run_automl(feature_sets=feature_sets(), models=['IF', 'KDE'],
                              search_config=SearchConfig(n_trials=2))
@@ -63,7 +60,6 @@ class TestRunAutoML(unittest.TestCase):
         self.assertTrue(all(r.test_score is not None for r in results.results))
         self.assertIs(results.best, max(results.results, key=lambda r: r.test_score))
 
-    @pending
     def test_needs_exactly_one_input(self):
         with self.assertRaises(ValueError):
             run_automl()
@@ -73,7 +69,6 @@ class TestRunAutoML(unittest.TestCase):
 
 class TestReport(unittest.TestCase):
 
-    @pending
     def test_ranking_and_export(self):
         results = run_automl(feature_sets=feature_sets(), models=['IF'],
                              search_config=SearchConfig(n_trials=2))

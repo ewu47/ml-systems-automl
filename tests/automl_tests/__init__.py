@@ -1,22 +1,5 @@
 """Shared helpers for the automl tests."""
-import functools
-import unittest
-
 import numpy as np
-
-
-def pending(test):
-    """Skip a test while the code under test still raises NotImplementedError.
-
-    The test runs normally (and can fail) as soon as the stub is replaced.
-    """
-    @functools.wraps(test)
-    def wrapper(*args, **kwargs):
-        try:
-            return test(*args, **kwargs)
-        except NotImplementedError as exc:
-            raise unittest.SkipTest(f'not implemented yet: {exc}') from exc
-    return wrapper
 
 
 def make_data(seed=0, n_train=200, n_normal=100, n_anomaly=20, d=4):

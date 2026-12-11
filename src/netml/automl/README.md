@@ -223,8 +223,6 @@ The tests are in `tests/automl_tests/`:
 | `test_optimize.py` | C3 |
 | `test_pipeline.py` | C4 (`pipeline.py` and `report.py`) |
 
-Tests for stubs use the `@pending` decorator from `tests/automl_tests/__init__.py`. A `@pending` test is skipped while its target raises `NotImplementedError`. It runs automatically after you replace the stub, so you do not remove any skip.
-
 Run the tests from the repository root:
 
 ```zsh
@@ -234,8 +232,8 @@ python -m unittest tests.automl_tests.test_optimize -v  # one component
 
 ## Working on your part
 
-1. Replace the `NotImplementedError` in your files. Keep the signatures in this README unless you agree a change.
-2. Run your test file. Your `@pending` tests now run instead of skipping.
+1. Keep the signatures in this README unless you agree a change with the affected owner.
+2. Run your test file.
 3. Add tests for any behavior that the existing tests do not cover.
 4. Update the Status table in this README.
 
