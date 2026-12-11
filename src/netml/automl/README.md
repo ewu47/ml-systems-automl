@@ -20,6 +20,8 @@ Without torch, AE is left out of the search and every other model still runs.
 
 ### Quickstart
 
+For a guided tour, open the notebook [`examples/automl/automl_walkthrough.ipynb`](../../../examples/automl/automl_walkthrough.ipynb). It walks through every call a user makes: listing models, `run_automl()`, reading and exporting the ranking, customising the search, using separate normal and anomaly captures, the step-by-step functions (`extract_features()`, `split_data()`, `optimize_model()`, `evaluate()`) and registering your own detector. It needs Jupyter (`pip install jupyter`) and runs in about a minute.
+
 Run the end-to-end demo on `examples/data/demo.pcap`:
 
 ```zsh
@@ -196,9 +198,7 @@ C3 gets its `ModelConfig` objects from C2 `get_models()`.
 
 Each function's docstring gives its parameters, return value and edge cases.
 
-## Contract decisions
-
-The tests enforce these. To change one, agree with the affected owner, then update the docstring and the test together.
+## Decisions
 
 - Detectors follow the netml.ndm convention: a higher `decision_function` score means more anomalous.
 - Labels: 0 = normal, 1 = anomaly.
