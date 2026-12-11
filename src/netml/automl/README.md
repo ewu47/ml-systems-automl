@@ -20,15 +20,15 @@ Without torch, AE is left out of the search and every other model still runs.
 
 ### Quickstart
 
-For a guided tour, open the notebook [`examples/automl/automl_walkthrough.ipynb`](../../../examples/automl/automl_walkthrough.ipynb). It walks through every call a user makes: listing models, `run_automl()`, reading and exporting the ranking, customising the search, using separate normal and anomaly captures, the step-by-step functions (`extract_features()`, `split_data()`, `optimize_model()`, `evaluate()`) and registering your own detector. It needs Jupyter (`pip install jupyter`) and runs in about a minute.
+To run our functions end-to-end, open the notebook [`examples/automl/automl_walkthrough.ipynb`](../../../examples/automl/automl_walkthrough.ipynb). It walks through every call a user can make: listing models, `run_automl()`, reading and exporting the ranking, customising the search, using separate normal and anomaly captures, the step-by-step functions (`extract_features()`, `split_data()`, `optimize_model()`, `evaluate()`) and registering your own detector. 
 
-Run the end-to-end demo on `examples/data/demo.pcap`:
+This notebook runs a demo on `examples/data/demo.pcap`:
 
 ```zsh
 python examples/automl/automl_demo.py
 ```
 
-It prints the ranking and writes it to `examples/out/automl/ranking.csv` (git-ignored). The same run in Python:
+It prints the ranking and writes it to `examples/out/automl/ranking.csv`.
 
 ```python
 from netml.automl import SearchConfig, run_automl
@@ -50,9 +50,7 @@ export(results, 'ranking.csv')      # or .json / .md
 
 `run_automl()` extracts each representation, splits the flows, tunes every model on every representation, and scores each tuned model on the held-out test set.
 
-### Reading the results
-
-The top of the demo's ranking (`best_params` omitted):
+### Demo results
 
 ```
  rank representation model  test_score  val_score  n_trials  n_failed  elapsed_s
@@ -69,15 +67,9 @@ The top of the demo's ranking (`best_params` omitted):
 | `elapsed_s` | Search time for this pair, in seconds. |
 | `best_params` | The winning hyperparameters. |
 
-An AUC of 1.0 means the detector separates normal and anomalous flows perfectly, and 0.5 means it does no better than chance. Below 0.5, it scores normal flows as more anomalous than the anomalies. A pair whose every trial failed gets a `nan` score and sorts last.
-
 ### Labels
 
-Flows are labelled 0 (normal) or 1 (anomaly). Training uses only normal flows; validation and test need both classes.
-
-**One capture with a label file.** `label_file` is a CICIDS-2017-style CSV. `netml` matches each flow on the columns ` Source IP`, ` Destination IP`, ` Source Port`, ` Destination Port` and ` Protocol`, and reads ` Label` (each name starts with a space, as in CICIDS). `BENIGN` or `NORMAL` becomes 0; any other label becomes 1. Flows missing from the CSV are dropped. `examples/data/demo.csv` is an example.
-
-**Separate normal and anomaly captures.** Extract each capture with a single label, then combine them and pass `feature_sets`. Pass the normal capture's `dim` to the anomaly capture so that both have the same feature width:
+Flows are labelled 0 (normal) or 1 (anomaly) with training uses only normal flows while validation and test using both classes.
 
 ```python
 import numpy as np
@@ -112,7 +104,7 @@ Pick them with `representations=`. The default is `IAT`, `SIZE`, `IAT_SIZE` and 
 | `SAMP_SIZE` | byte counts in equal time intervals |
 | `BURST` | 4 values per burst: packets, bytes, duration, and idle gap before it |
 
-The [top-level README](../../../README.md) describes the first six in more detail. A burst is a run of packets in which no gap between consecutive packets exceeds 0.1 s. Every representation except `STATS` is cut or zero-padded to a fixed width; `FeatureSet.dim` reports it.
+The [top-level README](../../../README.md) describes the first six in more detail. A burst is our additional implementation defined as a run of packets in which no gap between consecutive packets exceeds 0.1 s.
 
 ### Models and search settings
 
@@ -152,14 +144,12 @@ register_model(ModelConfig(
 ))
 ```
 
-A registered model joins every later search that uses the default `models=None`. Registering a name twice raises `ValueError` unless you pass `overwrite=True`.
+Registered models join every later search that uses the default `models=None`. Registering a name twice raises `ValueError` unless you pass `overwrite=True`.
 
 ### Limitations
 
-- **Small data gives noisy rankings.** `demo.pcap` has 88 labelled flows, only 15 of them anomalies, so validation and test each get about 3. Scores can swing widely: in the demo, `IAT` + `OCSVM` scores 0.88 on validation but 0.60 on test. Use more data, such as the separate captures above, before trusting a ranking.
-- **Each pair is tuned on one validation split**, without cross-validation.
-- **`split_data()` raises `ValueError`** if the validation or test split ends up with no anomalies. Add anomalies or increase `val_size` / `test_size`.
-- **Some `KDE` trials fail** with the `tophat` kernel, which can give infinite scores. They appear in `n_failed`; the search continues.
+- Small data gives noisy rankings. `demo.pcap` has 88 labelled flows, only 15 of them anomalies, so validation and test each get about 3. 
+- Each pair is tuned on one validation split, without cross-validation.
 
 ## Ownership
 
@@ -181,37 +171,6 @@ pcap ──C1 extract_features()──▶ {rep: FeatureSet}
      ──▶ AutoMLResults ──C4 ranking_table() / export()──▶ table / file
 ```
 
-C3 gets its `ModelConfig` objects from C2 `get_models()`.
-
-## Status
-
-| File | Function | Owner | Status |
-|---|---|---|---|
-| `types.py` | `Categorical`, `Float`, `Int`, `FeatureSet`, `ModelConfig`, `SearchConfig`, `Trial`, `OptimizationResult`, `AutoMLResults` | Shared | Done, tested |
-| `models.py` | `register_model()`, `get_models()`, `is_available()`, `DEFAULT_MODELS` | C2 | Done, tested. Search spaces are starting values for C2 to tune. |
-| `representations.py` | `extract_features()` | C1 | Done, tested |
-| `../pparser/burst.py` | `get_BURST()` | C1 | Done, tested. Registered in `parser.py` as `flow2features('BURST')`: 4 values per burst (packets, bytes, duration, gap before). |
-| `optimize.py` | `sample_params()`, `grid_params()`, `optimize_model()` | C3 | Done, tested. Grid gives every categorical all its choices first, then spreads the rest of the budget over numeric parameters. Random draws each parameter independently (log-uniform if `log`). `best_model` is the best trial's fitted model, not a refit. `timeout_s` is checked before each trial. `CLIP_RULES` caps PCA/GMM `n_components`. |
-| `pipeline.py` | `split_data()`, `evaluate()`, `run_automl()` | C4 | Done, tested against a stand-in for `optimize_model()`. `split_data()` raises `ValueError` if val or test lacks a class, or if train has no normal rows. A pair with no fitted model, or whose test evaluation fails, gets `test_score=nan`, and the run continues. |
-| `report.py` | `ranking_table()`, `export()` | C4 | Done, tested. With the default `sort_by`, rank 1 is `AutoMLResults.best`; rows with a nan score sort last. `export()` writes csv, json or md (no `tabulate` needed). |
-| `cli.py` | `netml automl` subcommand | Later | Not started. `cli.py` is unchanged. |
-
-Each function's docstring gives its parameters, return value and edge cases.
-
-## Decisions
-
-- Detectors follow the netml.ndm convention: a higher `decision_function` score means more anomalous.
-- Labels: 0 = normal, 1 = anomaly.
-- `split_data()` drops anomalies from train. Val and test are stratified, so both contain both classes.
-- `optimize_model()` fits on `X_train` and scores `X_val` with `SearchConfig.metric` (default AUC; higher is better).
-- `optimize_model()` returns the best trial's fitted model as `best_model` (fit on `X_train`; not refit).
-- `optimize_model()` records a trial that raises as `score=nan` with its error text. The search continues.
-- If every trial fails, `optimize_model()` returns `best_params={}`, `best_score=nan` and `best_model=None`. It does not raise.
-- `optimize_model()` raises `ValueError` if `y_val` contains only one class.
-- `optimize_model()` clips data-dependent bounds, e.g. PCA `n_components` <= the feature width.
-- `ModelConfig.build()` sets `model.name`, because `ndm.MODEL` and the demos read it.
-- Factories in `models.py` import lazily. A missing optional dependency (torch for AE) fails only when that model is built.
-
 ## Tests
 
 The tests are in `tests/automl_tests/`:
@@ -231,12 +190,3 @@ Run the tests from the repository root:
 python -m unittest                                     # whole repo
 python -m unittest tests.automl_tests.test_optimize -v  # one component
 ```
-
-## Working on your part
-
-1. Replace the `NotImplementedError` in your files. Keep the signatures in this README unless you agree a change.
-2. Run your test file. Your `@pending` tests now run instead of skipping.
-3. Add tests for any behavior that the existing tests do not cover.
-4. Update the Status table in this README.
-
-After a change, also run the end-to-end demo (see the top of this README).
