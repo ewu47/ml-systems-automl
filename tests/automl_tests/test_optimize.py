@@ -12,7 +12,7 @@ from netml.automl.types import (
     Categorical, Float, Int, ModelConfig, OptimizationResult, SearchConfig,
 )
 
-from tests.automl_tests import make_data, pending
+from tests.automl_tests import make_data
 
 SPACE = {
     'c': Categorical(('a', 'b')),
@@ -36,7 +36,6 @@ class _Broken:
 
 class TestSampling(unittest.TestCase):
 
-    @pending
     def test_sample_within_bounds(self):
         rng = np.random.default_rng(0)
         for _ in range(100):
@@ -47,13 +46,11 @@ class TestSampling(unittest.TestCase):
             self.assertIsInstance(p['i'], int)
             self.assertTrue(1 <= p['i'] <= 5)
 
-    @pending
     def test_sample_reproducible(self):
         a = [sample_params(SPACE, np.random.default_rng(7)) for _ in range(3)]
         b = [sample_params(SPACE, np.random.default_rng(7)) for _ in range(3)]
         self.assertEqual(a, b)
 
-    @pending
     def test_sample_log_int_and_degenerate_bounds(self):
         space = {
             'h': Int(8, 64, log=True),
@@ -70,7 +67,6 @@ class TestSampling(unittest.TestCase):
             self.assertEqual(p['fixed'], 0.5)
             self.assertEqual(p['k'], 'rbf')
 
-    @pending
     def test_sample_log_float_spreads_over_decades(self):
         rng = np.random.default_rng(0)
         draws = [sample_params({'g': Float(1e-4, 10.0, log=True)}, rng)['g']
@@ -79,20 +75,17 @@ class TestSampling(unittest.TestCase):
         # lands below 1e-3; a linear draw would almost never go there.
         self.assertGreater(sum(d < 1e-3 for d in draws), 50)
 
-    @pending
     def test_sample_hits_every_categorical_choice(self):
         rng = np.random.default_rng(0)
         space = {'c': Categorical(('full', 'diag', 'tied', 'spherical'))}
         seen = {sample_params(space, rng)['c'] for _ in range(100)}
         self.assertEqual(seen, {'full', 'diag', 'tied', 'spherical'})
 
-    @pending
     def test_grid_respects_budget(self):
         grid = grid_params(SPACE, n_trials=6)
         self.assertLessEqual(len(grid), 6)
         self.assertGreater(len(grid), 0)
 
-    @pending
     def test_grid_covers_every_categorical_choice(self):
         space = {
             'kernel': Categorical(('gaussian', 'tophat', 'exponential')),
@@ -104,7 +97,6 @@ class TestSampling(unittest.TestCase):
         # 3 kernels x 6 bandwidths: the leftover budget goes to the numeric
         self.assertEqual(len(grid), 18)
 
-    @pending
     def test_grid_does_not_waste_budget_on_capped_params(self):
         space = {
             'nu': Float(0.01, 0.5),
@@ -115,13 +107,11 @@ class TestSampling(unittest.TestCase):
         self.assertEqual(len(grid), 20)
         self.assertEqual({p['kernel'] for p in grid}, {'rbf'})
 
-    @pending
     def test_grid_int_capped_at_range(self):
         grid = grid_params({'i': Int(1, 5)}, n_trials=20)
         self.assertEqual(sorted(p['i'] for p in grid), [1, 2, 3, 4, 5])
         self.assertTrue(all(isinstance(p['i'], int) for p in grid))
 
-    @pending
     def test_grid_categoricals_exceed_budget(self):
         space = {
             'a': Categorical(tuple('abcd')),
@@ -132,7 +122,6 @@ class TestSampling(unittest.TestCase):
         self.assertLessEqual(len(grid), 6)
         self.assertEqual({p['f'] for p in grid}, {0.5})
 
-    @pending
     def test_grid_unique_configs(self):
         grid = grid_params(SPACE, n_trials=20)
         keys = {tuple(sorted(p.items())) for p in grid}
@@ -145,7 +134,6 @@ class TestOptimizeModel(unittest.TestCase):
     def setUpClass(cls):
         cls.X_train, cls.X_val, cls.y_val = make_data()
 
-    @pending
     def test_result_contract(self):
         config = get_models(['IF'])[0]
         search = SearchConfig(n_trials=3, random_state=0)
@@ -160,7 +148,6 @@ class TestOptimizeModel(unittest.TestCase):
         scores = result.best_model.decision_function(self.X_val)
         self.assertEqual(scores.shape, (len(self.X_val),))
 
-    @pending
     def test_reproducible(self):
         config = get_models(['KDE'])[0]
         search = SearchConfig(n_trials=4, random_state=1)
@@ -168,7 +155,6 @@ class TestOptimizeModel(unittest.TestCase):
         b = optimize_model(config, self.X_train, self.X_val, self.y_val, search)
         self.assertEqual([t.params for t in a.trials], [t.params for t in b.trials])
 
-    @pending
     def test_failed_trials_are_recorded(self):
         config = ModelConfig('BROKEN', factory=_Broken, search_space={'x': Int(1, 3)})
         search = SearchConfig(n_trials=2)
@@ -179,7 +165,6 @@ class TestOptimizeModel(unittest.TestCase):
         self.assertIsNone(result.best_model)
         self.assertEqual(result.best_params, {})
 
-    @pending
     def test_pca_components_clipped(self):
         """n_components above the feature width must not fail the trial."""
         config = get_models(['PCA'])[0]
@@ -187,7 +172,6 @@ class TestOptimizeModel(unittest.TestCase):
         result = optimize_model(config, X_train, X_val, y_val, SearchConfig(n_trials=5))
         self.assertTrue(all(t.ok for t in result.trials))
 
-    @pending
     def test_grid_strategy(self):
         config = get_models(['GMM'])[0]
         search = SearchConfig(strategy='grid', n_trials=8)
@@ -197,7 +181,6 @@ class TestOptimizeModel(unittest.TestCase):
         self.assertEqual({t.params['covariance_type'] for t in result.trials},
                          {'full', 'diag', 'tied', 'spherical'})
 
-    @pending
     def test_best_model_is_the_best_trials_model(self):
         config = get_models(['IF'])[0]
         result = optimize_model(config, self.X_train, self.X_val, self.y_val,
@@ -206,14 +189,12 @@ class TestOptimizeModel(unittest.TestCase):
         val_auc = roc_auc_score(self.y_val, result.best_model.decision_function(self.X_val))
         self.assertAlmostEqual(val_auc, result.best_score)
 
-    @pending
     def test_timeout_stops_new_trials(self):
         config = get_models(['IF'])[0]
         search = SearchConfig(n_trials=20, timeout_s=1e-9)
         result = optimize_model(config, self.X_train, self.X_val, self.y_val, search)
         self.assertEqual(len(result.trials), 1)  # at least one trial always runs
 
-    @pending
     def test_mismatched_widths_rejected(self):
         config = get_models(['IF'])[0]
         with self.assertRaises(ValueError):
@@ -228,7 +209,6 @@ class TestOptimizeModel(unittest.TestCase):
                          Int(1, 5))
         self.assertEqual(clip_search_space('IF', space, n_train=5, d=3), space)
 
-    @pending
     def test_single_class_validation_rejected(self):
         config = get_models(['IF'])[0]
         with self.assertRaises(ValueError):

@@ -8,7 +8,6 @@ from netml.automl.representations import REPRESENTATIONS, extract_features
 from netml.automl.types import FeatureSet
 from netml.pparser.burst import BURST_FIELDS, get_BURST
 
-from tests.automl_tests import pending
 
 DATA = pathlib.Path(__file__).parent.parent.parent / 'examples' / 'data'
 NORMAL = DATA / 'srcIP_10.42.0.1' / 'srcIP_10.42.0.1_normal.pcap'
@@ -17,7 +16,6 @@ ANOMALY = DATA / 'srcIP_10.42.0.1' / 'srcIP_10.42.0.119_anomaly.pcap'
 
 class TestExtractFeatures(unittest.TestCase):
 
-    @pending
     def test_one_featureset_per_representation(self):
         reps = ('IAT', 'STATS')
         out = extract_features(NORMAL, reps, label=0)
@@ -29,14 +27,12 @@ class TestExtractFeatures(unittest.TestCase):
             self.assertTrue(np.all(fs.y == 0))
         self.assertEqual(out['STATS'].dim, 12)
 
-    @pending
     def test_dims_shared_across_captures(self):
         train = extract_features(NORMAL, ('IAT',), label=0)
         dims = {'IAT': train['IAT'].dim}
         test = extract_features(ANOMALY, ('IAT',), label=1, dims=dims)
         self.assertEqual(test['IAT'].X.shape[1], dims['IAT'])
 
-    @pending
     def test_unknown_representation(self):
         with self.assertRaises(ValueError):
             extract_features(NORMAL, ('NOPE',))
